@@ -163,4 +163,23 @@ function render(){const h=(location.hash||'#home').slice(1);let key=h,html;const
  document.querySelectorAll('[data-k]').forEach(i=>i.onchange=()=>{st.alloc[i.dataset.k]=+i.value||0;save();render()});
  if($('#bT'))$('#bT').onchange=e=>{st.total=Math.max(0,+e.target.value||0);save();render()};if($('#bG'))$('#bG').onchange=e=>{st.guests=Math.max(1,+e.target.value||1);save();render()}}
 addEventListener('hashchange',()=>{render();scrollTo(0,0)});render();
-</script></body></html>
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<script>
+const SUPABASE_URL = "https://ycrpfxsromjgvydcpxdn.supabase.co";
+
+const SUPABASE_KEY = "sb_publishable_luit12_fuff2JCkDXXT8Cw_1sSaib1M";
+
+const supabaseClient = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+
+console.log("PLANORA Supabase Connected");
+</script>
+
+</body>
+</html>
+
