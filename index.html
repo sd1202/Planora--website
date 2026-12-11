@@ -152,7 +152,69 @@ function sendE(e,id){e.preventDefault();if($('#eN').value.trim().length<2||!$('#
 function heroGo(e){e.preventDefault();const b=+$('#hB').value,g=+$('#hG').value;if(!(b>=10000)||!(g>=1)){$('#hE').textContent='Enter a budget of at least ₹10,000 and at least 1 guest.';return false}st.total=b;st.guests=g;if($('#hT').value)F.evt=$('#hT').value;save();location.hash='#budget';return false}
 const okPh=p=>/^[+\d][\d\s-]{8,14}$/.test(p);
 function reqP(e){e.preventDefault();if($('#pN').value.trim().length<2||!okPh($('#pP').value.trim())){$('#pE').textContent='Enter your name and a valid phone number.';return false}st.reqs.push({h:$('#pH').value});save();$('#pE').textContent='';toast('Request saved on this device — no planner notified yet');return false}
-function applyV(e){e.preventDefault();if($('#aN').value.trim().length<2||!okPh($('#aP').value.trim())){$('#aE').textContent='Enter a business name and valid phone number.';return false}st.apps.push({n:$('#aN').value.trim(),c:$('#aC').value,p:$('#aP').value.trim()});save();toast('Application saved. See Admin → Vendor Approval (demo)');return false}
+async function applyV(e){
+  e.preventDefault();
+
+  const businessName=$('#aN').value.trim();
+  const category=$('#aC').value;
+  const phone=$('#aP').value.trim();
+  const location=$('#aL').value.trim();
+  const address=$('#aA').value.trim();
+
+  if(!authUser){
+    $('#aE').textContent='Please login before applying.';
+    return false;
+  }
+
+  if(businessName.length<2 || !okPh(phone) || !location || !address){
+    $('#aE').textContent='Please enter all valid business details.';
+    return false;
+  }
+
+  $('#aE').textContent='Submitting application...';
+
+  const {data:existing,error:checkError}=await supabaseClient
+    .from('Vendors')
+    .select('id')
+    .eq('user_id',authUser.id)
+    .limit(1)
+    .maybeSingle();
+
+  if(checkError){
+    $('#aE').textContent=checkError.message;
+    return false;
+  }
+
+  if(existing){
+    $('#aE').textContent='You have already submitted an application.';
+    return false;
+  }
+
+  const {error}=await supabaseClient
+    .from('Vendors')
+    .insert({
+      user_id:authUser.id,
+      vendor_name:businessName,
+      business_name:businessName,
+      emails:authUser.email,
+      phone:phone,
+      category:category,
+      location:location,
+      address:address,
+      is_verified:false,
+      verification_status:'pending',
+      status:'pending'
+    });
+
+  if(error){
+    $('#aE').textContent=error.message;
+    return false;
+  }
+
+  $('#aE').textContent='Application submitted successfully!';
+  toast('Vendor application submitted successfully.');
+  return false;
+}
 const NAV=[['home','Home'],['events','Explore Events'],['venues','Venues'],['vendors','Vendors'],['budget','Budget Planner'],['how','How It Works'],['partner','Become a Vendor'],['dashboard','Login / Sign Up']];
 function render(){const h=(location.hash||'#home').slice(1);let key=h,html;const m=h.match(/^vendor-(\d+)$/);
  $('#nav').innerHTML=NAV.map(n=>`<a href="#${n[0]}" class="${n[0]===h||(m&&n[0]==='vendors')?'on':''}" onclick="this.parentNode.classList.remove('open')">${n[1]}</a>`).join('');
