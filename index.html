@@ -176,9 +176,165 @@ const supabaseClient = window.supabase.createClient(
   SUPABASE_URL,
   SUPABASE_KEY
 );
+let authUser = null;
+let authMode = "login";
 
+async function saveProfile(user, fullName = "") {
+  const { data: profile, error: readError } = await supabaseClient
+    .from("Profiles")
+    .select("id")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  if (readError) {
+    console.error("Profile error:", readError.message);
+    return;
+  }
+
+  if (!profile) {
+    const { error } = await supabaseClient
+      .from("Profiles")
+      .insert({
+        id: user.id,
+        full_name: fullName || user.user_metadata?.full_name || "",
+        email: user.email,
+        role: "customer"
+      });
+
+    if (error) console.error("Profile save error:", error.message);
+  }
+}
+
+window.authView = function () {
+  if (authUser) {
+    return `
+      <div class="wrap">
+        <section class="s" style="padding:44px 0">
+          <span class="eyebrow">PLANORA ACCOUNT</span>
+          <h2>Welcome Back!</h2>
+          <p>${esc(authUser.email || "")}</p>
+          <button class="btn" onclick="authLogout()">Sign Out</button>
+        </section>
+      </div>`;
+  }
+
+  return `
+    <div class="wrap">
+      <section class="s" style="padding:44px 0;max-width:520px;margin:auto">
+        <span class="eyebrow">PLANORA ACCOUNT</span>
+        <h2>${authMode === "login" ? "Login" : "Create Account"}</h2>
+
+        <form onsubmit="return authSubmit(event)">
+          ${authMode === "signup" ? `
+            <label>Full Name</label>
+            <input id="authName" type="text" required placeholder="Your full name">
+          ` : ""}
+
+          <label>Email</label>
+          <input id="authEmail" type="email" required placeholder="Your email">
+
+          <label>Password</label>
+          <input id="authPassword" type="password" required minlength="6" placeholder="Minimum 6 characters">
+
+          <button class="btn" type="submit" style="width:100%;margin-top:18px">
+            ${authMode === "login" ? "Login" : "Sign Up"}
+          </button>
+        </form>
+
+        <p style="margin-top:18px">
+          ${authMode === "login"
+            ? `New user? <a href="#dashboard" onclick="authMode='signup';render();return false">Create Account</a>`
+            : `Already registered? <a href="#dashboard" onclick="authMode='login';render();return false">Login</a>`}
+        </p>
+
+        <p id="authMessage"></p>
+      </section>
+    </div>`;
+};
+
+window.authSubmit = async function (event) {
+  event.preventDefault();
+
+  const email = document.getElementById("authEmail").value.trim();
+  const password = document.getElementById("authPassword").value;
+  const message = document.getElementById("authMessage");
+
+  message.textContent = "Please wait...";
+
+  if (authMode === "signup") {
+    const fullName = document.getElementById("authName").value.trim();
+
+    const { data, error } = await supabaseClient.auth.signUp({
+      email,
+      password,
+      options: {
+        data: { full_name: fullName }
+      }
+    });
+
+    if (error) {
+      message.textContent = error.message;
+      return false;
+    }
+
+    if (data.session) {
+      authUser = data.user;
+      await saveProfile(authUser, fullName);
+      message.textContent = "Account created successfully!";
+      render();
+    } else {
+      message.textContent = "Please check your email and confirm your account.";
+    }
+
+  } else {
+    const { data, error } = await supabaseClient.auth.signInWithPassword({
+      email,
+      password
+    });
+
+    if (error) {
+      message.textContent = error.message;
+      return false;
+    }
+
+    authUser = data.user;
+    await saveProfile(authUser);
+    render();
+  }
+
+  return false;
+};
+
+window.authLogout = async function () {
+  const { error } = await supabaseClient.auth.signOut();
+
+  if (error) {
+    toast(error.message);
+    return;
+  }
+
+  authUser = null;
+  authMode = "login";
+  render();
+};
+
+async function initAuth() {
+  const { data, error } = await supabaseClient.auth.getSession();
+
+  if (error) {
+    console.error(error.message);
+    return;
+  }
+
+  authUser = data.session?.user || null;
+  render();
+}
+
+supabaseClient.auth.onAuthStateChange((event, session) => {
+  authUser = session?.user || null;
+});
 console.log("PLANORA Supabase Connected");
-</script>
+initAuth();</script>
 
 </body>
 </html>
